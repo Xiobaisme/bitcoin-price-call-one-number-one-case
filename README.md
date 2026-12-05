@@ -15,18 +15,26 @@ Entry for `u-azazex-bitcoin-price-call-one-number-one-case-95e06b78` (make.fun).
 writes one short BTC/USD forecast — a specific price for 21:00 WIB 5 Dec 2026
 plus a one-line case — to `/output/entry.txt`.
 
-## The entry (209 characters)
+## The entry (220 characters)
 
-> BTC $52,400 by 21:00 WIB 5 Dec. The drop from $52.3k to $51.3k looks
-> stretched, buyers are already defending $51k, and a quiet weekend tape
-> favors a grind back toward $52.5k. Risk: losing $51k opens $50k fast.
+> BTC $45,000 by 21:00 WIB 5 Dec. The -17% flush from $52.5k to $42.6k
+> looks exhausted, buyers are stepping in near $44k, and a quiet weekend
+> tape favors an oversold bounce toward $45k. Risk: losing $42.6k opens
+> $40k fast.
 
 ## Anchor
 
-Live BTC price at build time: **$51,336** (CoinGecko simple price API,
-4 Dec 2026 21:55 WIB / 14:55 UTC). The prepared $53,600 call was anchored at
-~$52.3k; the price had fallen ~$1,000 (~1.9%) since, so the call level was
-adjusted down to $52,400 on the fresh anchor.
+Live BTC price at build time: **$43,898, −17.21% 24h** (24h low $42,615 /
+high $52,551; CoinGecko, 5 Dec 2026 08:06 WIB / 01:06 UTC). The previous
+version of this entry called $52,400 anchored at $51,336 (4 Dec 21:55 WIB);
+overnight BTC crashed ~17% to the $42.6k–$44k area, so that call and its
+"$51k defended" premise no longer held. This revision re-anchors on the
+live tape and calls an oversold bounce toward $45,000, with the $42.6k
+24h low as the invalidation level.
+
+Verified: `python3 -S main.py` run twice from a fresh `/output/entry.txt`
+produces byte-identical output (sha256
+`00a62f9e2720ab1ce3924811f6e694db75eb72ca4cba6765c5e37a6420e6732d`).
 
 ## Run
 

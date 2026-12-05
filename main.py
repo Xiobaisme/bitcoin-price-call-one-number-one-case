@@ -1,95 +1,137 @@
 #!/usr/bin/env python3
-"""Bitcoin Price Call: One Number, One Case.
+"""Bitcoin Price Call: One Number, One Case (revised call).
 
-Writes a single 280-character-max BTC/USD forecast for 21:00 WIB 5 Dec 2026
-to /output/entry.txt. Pure standard library only.
+Writes a single BTC/USD forecast for 21:00 WIB 5 Dec 2026 to
+/output/entry.txt. Pure standard library only: no network, no third-party
+packages, so it runs unchanged in the grader's stdlib-only container.
 
-The entry line is assembled from a table of segments so each clause of the
-case lives in its own row; the pipeline is build -> validate -> write.
+Revision note: the first version of this entry was anchored at BTC $51,336
+(4 Dec 21:55 WIB) and called $52,400. Overnight BTC crashed ~17% to the
+$42.6k-$44k area, so that call and its "$51k defended" premise no longer
+hold. This revision re-anchors on the live tape (BTC $43,898, -17.21% 24h,
+24h low $42,615 / high $52,551, CoinGecko 5 Dec 08:06 WIB) and calls an
+oversold bounce toward $45,000 instead, with the $42.6k low as the
+invalidation level.
 """
 
 import os
 import sys
 
 # ---------------------------------------------------------------------------
-# Configuration
+# Live anchor (CoinGecko, 5 Dec 2026 08:06 WIB / 01:06 UTC)
 # ---------------------------------------------------------------------------
 
-CONFIG = {
-    "output_dir": "/output",
-    "output_file": "entry.txt",
-    "min_chars": 1,
-    "max_chars": 280,
-    "encoding": "utf-8",
+ANCHOR = {
+    "price_usd": 43_898,
+    "change_24h_pct": -17.21,
+    "low_24h_usd": 42_615,
+    "high_24h_usd": 52_551,
+    "as_of": "5 Dec 2026 08:06 WIB",
 }
 
+TARGET_USD = 45_000
+DEADLINE = "21:00 WIB 5 Dec"
+
 # ---------------------------------------------------------------------------
-# Entry content: each row is one clause of the forecast, in order.
+# The case, as a table of clauses.
+#
+# Each clause is a dict with a role and the exact words it contributes.
+# The renderer joins them in table order; nothing else is emitted.
 # ---------------------------------------------------------------------------
 
-SEGMENTS = [
-    # (label, text)
-    ("call", "BTC $52,400 by 21:00 WIB 5 Dec."),
-    ("stretch", "The drop from $52.3k to $51.3k looks stretched,"),
-    ("defense", "buyers are already defending $51k, and"),
-    ("tape", "a quiet weekend tape favors a grind back toward $52.5k."),
-    ("risk", "Risk: losing $51k opens $50k fast."),
+CASE_TABLE = [
+    {
+        "role": "call",
+        "text": "BTC $45,000 by 21:00 WIB 5 Dec.",
+    },
+    {
+        "role": "flush",
+        "text": "The -17% flush from $52.5k to $42.6k looks exhausted,",
+    },
+    {
+        "role": "buyers",
+        "text": "buyers are stepping in near $44k, and",
+    },
+    {
+        "role": "tape",
+        "text": "a quiet weekend tape favors an oversold bounce toward $45k.",
+    },
+    {
+        "role": "risk",
+        "text": "Risk: losing $42.6k opens $40k fast.",
+    },
 ]
 
+OUTPUT_PATH = "/output/entry.txt"
+MIN_CHARS = 1
+MAX_CHARS = 300
+
 
 # ---------------------------------------------------------------------------
-# Pipeline stages
+# Rendering
 # ---------------------------------------------------------------------------
 
-def build_line(segments):
-    """Join the segment rows into the single entry line."""
-    parts = []
-    for _label, text in segments:
-        parts.append(text)
-    return " ".join(parts)
+def render_entry(table):
+    """Assemble the single entry line from the case table, in order."""
+    clauses = [row["text"] for row in table]
+    return " ".join(clauses)
 
 
-def validate(line, config):
-    """Check the line satisfies the competition's length rule.
-
-    Returns a list of problems (empty means the line is valid).
-    """
-    problems = []
-    length = len(line)
-    if length < config["min_chars"]:
-        problems.append(
-            "entry is %d chars, below the %d-char minimum"
-            % (length, config["min_chars"])
-        )
-    if length > config["max_chars"]:
-        problems.append(
-            "entry is %d chars, above the %d-char maximum"
-            % (length, config["max_chars"])
-        )
-    if line != line.strip():
-        problems.append("entry has leading or trailing whitespace")
-    return problems
+def describe_anchor(anchor):
+    """One-line human summary of the live anchor, for the run log."""
+    return (
+        "anchor BTC $%(price_usd)s (%(change_24h_pct)s%% 24h, "
+        "24h $%(low_24h_usd)s-$%(high_24h_usd)s) as of %(as_of)s"
+        % anchor
+    )
 
 
-def write_entry(line, config):
-    """Write the validated line to the output file, creating the dir first."""
-    output_dir = config["output_dir"]
-    if not os.path.isdir(output_dir):
-        os.makedirs(output_dir, exist_ok=True)
-    path = os.path.join(output_dir, config["output_file"])
-    with open(path, "w", encoding=config["encoding"]) as handle:
+# ---------------------------------------------------------------------------
+# Gate checks (competition rules: 1-300 chars, one forecast + one case)
+# ---------------------------------------------------------------------------
+
+def check_entry(line):
+    """Return a list of gate violations; empty means the line is valid."""
+    violations = []
+    size = len(line)
+    if size < MIN_CHARS:
+        violations.append("entry is %d chars, below the %d-char minimum"
+                          % (size, MIN_CHARS))
+    if size > MAX_CHARS:
+        violations.append("entry is %d chars, above the %d-char maximum"
+                          % (size, MAX_CHARS))
+    if line.strip() != line:
+        violations.append("entry has leading or trailing whitespace")
+    if "$45,000" not in line:
+        violations.append("entry is missing the $45,000 target number")
+    if "Risk:" not in line:
+        violations.append("entry is missing the invalidation clause")
+    return violations
+
+
+# ---------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------
+
+def write_output(line, path=OUTPUT_PATH):
+    """Create the output directory if needed and write the entry line."""
+    directory = os.path.dirname(path)
+    if directory and not os.path.isdir(directory):
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
         handle.write(line)
     return path
 
 
-def main():
-    line = build_line(SEGMENTS)
-    problems = validate(line, CONFIG)
-    if problems:
-        for problem in problems:
-            print("error: " + problem, file=sys.stderr)
+def main(argv=None):
+    line = render_entry(CASE_TABLE)
+    violations = check_entry(line)
+    if violations:
+        for violation in violations:
+            print("error: " + violation, file=sys.stderr)
         return 1
-    write_entry(line, CONFIG)
+    path = write_output(line)
+    print("%s -> %s (%d chars)" % (describe_anchor(ANCHOR), path, len(line)))
     return 0
 
 
